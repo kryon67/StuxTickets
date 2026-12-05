@@ -15,6 +15,8 @@ const { updateStaffRoles } = require('../../lib/users');
 const ASSETS = 'https://raw.githubusercontent.com/kryon67/StuxTickets/main/assets';
 const BANNER = `${ASSETS}/StuxBanner.png`;
 const LOGO = `${ASSETS}/StuxLogo.png`;
+const DEFAULT_TITLE = '🎫 Soporte · Stux Hub';
+const DEFAULT_MESSAGE = '¿Necesitas ayuda? Toca el botón de abajo para abrir un ticket privado con el staff.';
 
 module.exports = class SetupSlashCommand extends SlashCommand {
 	constructor(client, options) {
@@ -44,6 +46,18 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 					required: false,
 					type: ApplicationCommandOptionType.String,
 				},
+				{
+					description: 'Título del panel',
+					name: 'titulo',
+					required: false,
+					type: ApplicationCommandOptionType.String,
+				},
+				{
+					description: 'Mensaje del panel (usa \\n para salto de línea)',
+					name: 'mensaje',
+					required: false,
+					type: ApplicationCommandOptionType.String,
+				},
 			],
 		});
 	}
@@ -69,6 +83,8 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 		const staffRole = interaction.options.getRole('staff', true);
 		const panelChannelOpt = interaction.options.getChannel('canal', false);
 		const name = interaction.options.getString('nombre', false) || 'Soporte';
+		const title = interaction.options.getString('titulo', false) || DEFAULT_TITLE;
+		const message = (interaction.options.getString('mensaje', false) || DEFAULT_MESSAGE).replace(/\\n/g, '\n');
 
 		try {
 			// Make sure the guild row exists (defaults come from the Stux middleware)
@@ -127,8 +143,8 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 
 			const embed = new EmbedBuilder()
 				.setColor(settings.primaryColour || '#40E0D0')
-				.setTitle('🎫 Soporte · Stux Hub')
-				.setDescription('¿Necesitas ayuda? Toca el botón de abajo para abrir un ticket privado con el staff.')
+				.setTitle(title)
+				.setDescription(message)
 				.setImage(BANNER)
 				.setThumbnail(LOGO)
 				.setFooter({ iconURL: LOGO, text: settings.footer || 'Stux Hub' });

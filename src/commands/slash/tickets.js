@@ -133,11 +133,10 @@ module.exports = class TicketsSlashCommand extends SlashCommand {
 		}
 
 		if (closed.length === 0) {
-			const newCommand = client.application.commands.cache.find(c => c.name === 'new');
 			fields.push({
 				name: getMessage('commands.slash.tickets.response.fields.closed.name'),
 				value: getMessage(`commands.slash.tickets.response.fields.closed.none.${ownOrOther}`, {
-					new: `</${newCommand.name}:${newCommand.id}>`,
+					new: 'el panel de tickets', // Stux: /new was removed, tickets open from the panel
 					user: member.user.toString(),
 				}),
 			});

@@ -46,6 +46,7 @@ const updateCommandPermissions = async (guild, token, staffRoles) => {
 	return Promise.all([
 		'Create ticket for user',
 		'claim',
+		'close', // Stux: closing is staff-only
 		'force-close',
 		'move',
 		'priority',

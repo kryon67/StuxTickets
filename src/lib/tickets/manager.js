@@ -1092,42 +1092,38 @@ module.exports = class TicketManager {
 		const staff = await isStaff(interaction.guild, interaction.user.id);
 		const reason = interaction.options?.getString('reason', false) || null; // ?. because it could be a button interaction
 
-		if (ticket.createdById !== interaction.user.id && !staff) {
-			return await interaction.editReply({
+		// Stux: only staff can close tickets
+		if (!staff) {
+			// not deferred yet on this path, so reply instead of editReply
+			return await interaction.reply({
 				embeds: [
 					new ExtendedEmbedBuilder()
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('ticket.close.forbidden.title'))
-						.setDescription(getMessage('ticket.close.forbidden.description')),
+						.setDescription('Solo el staff puede cerrar tickets.'),
 				],
+				flags: MessageFlags.Ephemeral,
 			});
 		}
 
-		if (
-			ticket.createdById === interaction.user.id &&
-			ticket.category.enableFeedback &&
-			!ticket.feedback
-		) {
-			return await interaction.showModal(this.buildFeedbackModal(ticket.guild.locale, {
-				next: 'requestClose',
-				reason, // known issue: a reason longer than a few words will cause an error due to 100 character custom_id limit
-			}));
-		}
-
-		// not showing feedback, so send the close request
-
-		// defer asap
+		// Stux: staff close the ticket straight away, no confirmation from the member
 		await interaction.deferReply();
-
-		// if the creator isn't in the guild , close the ticket immediately
-		// (although leaving should cause the ticket to be closed anyway)
-		try {
-			await interaction.guild.members.fetch(ticket.createdById);
-		} catch {
-			return this.finallyClose(ticket.id, { reason });
-		}
-
-		this.requestClose(interaction, reason);
+		await interaction.editReply({
+			embeds: [
+				new ExtendedEmbedBuilder({
+					iconURL: interaction.guild.iconURL(),
+					text: ticket.guild.footer,
+				})
+					.setColor(ticket.guild.successColour)
+					.setTitle(getMessage('ticket.close.closed.title'))
+					.setDescription(getMessage('ticket.close.closed.description')),
+			],
+		});
+		await new Promise(resolve => setTimeout(resolve, 3e3));
+		await this.finallyClose(ticket.id, {
+			closedBy: interaction.user.id,
+			reason,
+		});
 	}
 
 	/**

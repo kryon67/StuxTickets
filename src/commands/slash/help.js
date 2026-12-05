@@ -33,7 +33,6 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 		const lines = client.application.commands.cache
 			.filter(c => c.type === 1 && (staff || !adminOnly.includes(c.name)))
 			.map(c => `> </${c.name}:${c.id}>: ${c.descriptionLocalizations?.[settings.locale] ?? c.description}`);
-		const newCommand = client.application.commands.cache.find(c => c.name === 'new');
 
 		// Embed field values are limited to 1024 characters, so split the list
 		const fields = [];
@@ -79,7 +78,7 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 					.setTitle(getMessage('commands.slash.help.title'))
 					.setDescription(staff
 						? `**Stux Tickets v${version}**\n-# Based on Discord Tickets by eartharoid (GPL-3.0)`
-						: getMessage('commands.slash.help.response.description', { command: `</${newCommand.name}:${newCommand.id}>` }))
+						: getMessage('commands.slash.help.response.description', { command: 'el botón del panel de tickets' }))
 					.setFields(fields),
 			],
 		});

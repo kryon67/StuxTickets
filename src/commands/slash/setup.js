@@ -1,22 +1,16 @@
 // Stux Tickets: one-command setup (ticket category + panel with Stux branding)
 const { SlashCommand } = require('@eartharoid/dbf');
 const {
-	ActionRowBuilder,
 	ApplicationCommandOptionType,
-	ButtonBuilder,
-	ButtonStyle,
 	ChannelType,
-	EmbedBuilder,
 	MessageFlags,
 	PermissionFlagsBits,
 } = require('discord.js');
 const { updateStaffRoles } = require('../../lib/users');
+const {
+	buildPanel, LOOK_OPTIONS, readLook,
+} = require('../../lib/stux-panel');
 
-const ASSETS = 'https://raw.githubusercontent.com/kryon67/StuxTickets/main/assets';
-const BANNER = `${ASSETS}/StuxBanner.png`;
-const LOGO = `${ASSETS}/StuxLogo.png`;
-const DEFAULT_TITLE = '🎫 Soporte · Stux Hub';
-const DEFAULT_MESSAGE = '¿Necesitas ayuda? Toca el botón de abajo para abrir un ticket privado con el staff.';
 
 module.exports = class SetupSlashCommand extends SlashCommand {
 	constructor(client, options) {
@@ -46,18 +40,7 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 					required: false,
 					type: ApplicationCommandOptionType.String,
 				},
-				{
-					description: 'Título del panel',
-					name: 'titulo',
-					required: false,
-					type: ApplicationCommandOptionType.String,
-				},
-				{
-					description: 'Mensaje del panel (usa \\n para salto de línea)',
-					name: 'mensaje',
-					required: false,
-					type: ApplicationCommandOptionType.String,
-				},
+				...LOOK_OPTIONS.map(o => ({ ...o })),
 			],
 		});
 	}
@@ -83,10 +66,10 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 		const staffRole = interaction.options.getRole('staff', true);
 		const panelChannelOpt = interaction.options.getChannel('canal', false);
 		const name = interaction.options.getString('nombre', false) || 'Soporte';
-		const title = interaction.options.getString('titulo', false) || DEFAULT_TITLE;
-		const message = (interaction.options.getString('mensaje', false) || DEFAULT_MESSAGE).replace(/\\n/g, '\n');
 
 		try {
+			const look = readLook(interaction);
+
 			// Make sure the guild row exists (defaults come from the Stux middleware)
 			let settings = await client.prisma.guild.findUnique({ where: { id: guild.id } });
 			if (!settings) settings = await client.prisma.guild.create({ data: { id: guild.id } });
@@ -141,24 +124,12 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 					type: ChannelType.GuildText,
 				});
 
-			const embed = new EmbedBuilder()
-				.setColor(settings.primaryColour || '#40E0D0')
-				.setTitle(title)
-				.setDescription(message)
-				.setImage(BANNER)
-				.setThumbnail(LOGO)
-				.setFooter({ iconURL: LOGO, text: settings.footer || 'Stux Hub' });
-
-			const button = new ButtonBuilder()
-				.setCustomId(JSON.stringify({ action: 'create', target: category.id }))
-				.setStyle(ButtonStyle.Primary)
-				.setLabel('Abrir ticket')
-				.setEmoji('🎫');
-
-			await panelChannel.send({
-				components: [new ActionRowBuilder().setComponents(button)],
-				embeds: [embed],
-			});
+			await panelChannel.send(buildPanel({
+				...look,
+				categoryId: category.id,
+				colour: look.colour || settings.primaryColour,
+				footer: settings.footer,
+			}));
 
 			return interaction.editReply({
 				content: `✅ Listo. Panel en ${panelChannel}, los tickets se crean en **${discordCategory.name}** y solo los ve ${staffRole}.`,

@@ -186,8 +186,80 @@ module.exports = async client => {
 	const { handler } = await import('@discord-tickets/settings/build/handler.js');
 
 	// https://stackoverflow.com/questions/72317071/how-to-set-up-fastify-correctly-so-that-sveltekit-works-fine
-	fastify.all('/*', {}, (req, res) => handler(req.raw, res.raw, () => {
-	}));
+	// Stux: add an "Editar mensaje del ticket" button to the settings pages
+	const STUX_SCRIPT = `<script>(function(){
+	var id='stux-edit-opening';
+	function tick(){
+		var m=location.pathname.match(/\\/(\\d{17,20})\\/categories\\/(\\d+)/);
+		var el=document.getElementById(id);
+		if(!m){ if(el) el.remove(); return; }
+		var href='/stux/editar?guild='+m[1]+'&category='+m[2];
+		if(!el){
+			el=document.createElement('a'); el.id=id;
+			el.textContent='✏️ Editar mensaje al abrir ticket';
+			el.style.cssText='position:fixed;right:18px;bottom:18px;z-index:99999;padding:12px 18px;border-radius:10px;font:600 14px system-ui,sans-serif;color:#071012;text-decoration:none;background:linear-gradient(90deg,#40E0D0,#8C64DC);box-shadow:0 6px 20px rgba(0,0,0,.35)';
+			document.body.appendChild(el);
+		}
+		el.href=href;
+	}
+	setInterval(tick,700); document.addEventListener('DOMContentLoaded',tick);
+})();</script>`;
+
+	// Buffer HTML pages from the settings app and add the script before </body>
+	function injectHtml(raw) {
+		const write = raw.write.bind(raw);
+		const end = raw.end.bind(raw);
+		const writeHead = raw.writeHead.bind(raw);
+		let head = null;
+		const chunks = [];
+		const isHtml = () => {
+			const type = String((head?.headers && (head.headers['content-type'] || head.headers['Content-Type'])) || raw.getHeader('content-type') || '');
+			const enc = String((head?.headers && (head.headers['content-encoding'] || head.headers['Content-Encoding'])) || raw.getHeader('content-encoding') || '');
+			return type.includes('text/html') && !enc;
+		};
+		raw.writeHead = (status, ...rest) => {
+			let headers = rest.find(x => x && typeof x === 'object');
+			if (Array.isArray(headers)) headers = Object.fromEntries(headers.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []));
+			head = { headers: headers || {}, status };
+			return raw;
+		};
+		raw.write = (chunk, ...rest) => {
+			if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof rest[0] === 'string' ? rest[0] : 'utf8'));
+			const cb = rest.find(x => typeof x === 'function');
+			if (cb) cb();
+			return true;
+		};
+		raw.end = (chunk, ...rest) => {
+			if (chunk && typeof chunk !== 'function') chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof rest[0] === 'string' ? rest[0] : 'utf8'));
+			let body = Buffer.concat(chunks);
+			const headers = { ...(head?.headers || {}) };
+			const status = head?.status ?? raw.statusCode;
+			if (status === 200 && body.length && isHtml()) {
+				const html = body.toString('utf8');
+				const i = html.lastIndexOf('</body>');
+				body = Buffer.from(i >= 0 ? html.slice(0, i) + STUX_SCRIPT + html.slice(i) : html + STUX_SCRIPT, 'utf8');
+				for (const k of Object.keys(headers)) if (k.toLowerCase() === 'content-length') delete headers[k];
+				if (raw.hasHeader('content-length')) raw.removeHeader('content-length');
+				headers['content-length'] = body.length;
+			}
+			if (head) writeHead(head.status, headers);
+			if (body.length) write(body);
+			return end();
+		};
+	}
+
+	// https://stackoverflow.com/questions/72317071/how-to-set-up-fastify-correctly-so-that-sveltekit-works-fine
+	fastify.all('/*', {}, (req, res) => {
+		if (req.method === 'GET' && String(req.headers.accept || '').includes('text/html')) {
+			try {
+				injectHtml(res.raw);
+			} catch (error) {
+				client.log.error.http(error);
+			}
+		}
+		return handler(req.raw, res.raw, () => {
+		});
+	});
 
 	// start the fastify server
 	fastify.listen({

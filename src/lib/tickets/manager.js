@@ -1099,8 +1099,7 @@ module.exports = class TicketManager {
 				embeds: [
 					new ExtendedEmbedBuilder()
 						.setColor(ticket.guild.errorColour)
-						.setTitle(getMessage('ticket.close.forbidden.title'))
-						.setDescription('Solo el staff puede cerrar tickets.'),
+						.setDescription(`Only ${ticket.category.staffRoles.map(id => `<@&${id}>`).join(', ') || 'the staff'} can close the ticket.`),
 				],
 				flags: MessageFlags.Ephemeral,
 			});

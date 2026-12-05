@@ -1,0 +1,29 @@
+#####################################################
+##                 STUX TICKETS                    ##
+##   Ticket bot for Stux Hub                       ##
+##   Based on Discord Tickets by eartharoid        ##
+##   (GPL-3.0) - docs: https://discordtickets.app  ##
+#####################################################
+
+logs:
+  files:
+    directory: ./logs
+    enabled: true
+    keepFor: 30
+  level: info
+presence:
+  activities:
+    - name: Stux Hub | /new
+    - name: with {totalTickets} tickets
+    - name: "{openTickets} tickets"
+      type: 3
+    - name: "{avgResponseTime} response time"
+      type: 3
+    - name: "{avgRating} ⭐ rating"
+      type: 3
+  interval: 20
+  status: online
+stats: false
+templates:
+  transcript: transcript.md
+updates: true

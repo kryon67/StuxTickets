@@ -28,17 +28,24 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 		const staff = await isStaff(interaction.guild, interaction.member.id);
 		const settings = await client.prisma.guild.findUnique({ where: { id: interaction.guild.id } });
 		const getMessage = client.i18n.getLocale(settings.locale);
-		const commands = client.application.commands.cache
-			.filter(c => c.type === 1)
-			.map(c => `> </${c.name}:${c.id}>: ${c.description}`)
-			.join('\n');
+		// Stux admin commands are only listed for staff
+		const adminOnly = ['setup', 'panel', 'editarpanel'];
+		const lines = client.application.commands.cache
+			.filter(c => c.type === 1 && (staff || !adminOnly.includes(c.name)))
+			.map(c => `> </${c.name}:${c.id}>: ${c.descriptionLocalizations?.[settings.locale] ?? c.description}`);
 		const newCommand = client.application.commands.cache.find(c => c.name === 'new');
-		const fields = [
-			{
-				name: getMessage('commands.slash.help.response.commands'),
-				value: commands,
-			},
-		];
+
+		// Embed field values are limited to 1024 characters, so split the list
+		const fields = [];
+		let chunk = '';
+		for (const line of lines) {
+			if (chunk && (chunk.length + line.length + 1) > 1024) {
+				fields.push({ name: fields.length ? '\u200b' : getMessage('commands.slash.help.response.commands'), value: chunk });
+				chunk = '';
+			}
+			chunk += (chunk ? '\n' : '') + line;
+		}
+		if (chunk) fields.push({ name: fields.length ? '\u200b' : getMessage('commands.slash.help.response.commands'), value: chunk });
 
 		if (staff) {
 			fields.unshift(

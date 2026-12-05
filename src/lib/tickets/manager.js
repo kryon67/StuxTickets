@@ -652,22 +652,7 @@ module.exports = class TicketManager {
 					});
 				}
 				channel.send({
-					components: category.guild.archive
-						? [
-							new ActionRowBuilder()
-								.addComponents(
-									new ButtonBuilder()
-										.setCustomId(JSON.stringify({
-											action: 'transcript',
-											ticket: referencesTicketId,
-										}))
-										.setStyle(ButtonStyle.Primary)
-										.setEmoji(getMessage('buttons.transcript.emoji'))
-										.setLabel(getMessage('buttons.transcript.text')),
-
-								),
-						]
-						: [],
+					components: [],
 					embeds: [embed],
 				}).catch(this.client.log.error);
 			}
@@ -1285,22 +1270,7 @@ module.exports = class TicketManager {
 
 		const components = [];
 
-		if (ticket.guild.archive) {
-			components.push(
-				new ActionRowBuilder()
-					.addComponents(
-						new ButtonBuilder()
-							.setCustomId(JSON.stringify({
-								action: 'transcript',
-								ticket: ticket.id,
-							}))
-							.setStyle(ButtonStyle.Primary)
-							.setEmoji(getMessage('buttons.transcript.emoji'))
-							.setLabel(getMessage('buttons.transcript.text')),
-
-					),
-			);
-		}
+		// Stux: no Transcript button on the closed-ticket message
 
 		const fields = {
 			closed: {

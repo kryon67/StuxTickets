@@ -238,7 +238,15 @@ module.exports = class TicketManager {
 			if (missing) return await sendError('missing_roles');
 		}
 
-		const discordCategory = guild.channels.cache.get(category.discordCategory);
+		// Fetch the Discord category if it isn't cached; it may also have been deleted
+		const discordCategory = guild.channels.cache.get(category.discordCategory)
+			?? await guild.channels.fetch(category.discordCategory).catch(() => null);
+		if (!discordCategory) {
+			return await interaction.reply({
+				content: '❌ La categoría de Discord de estos tickets ya no existe. Un admin debe volver a usar /setup o elegir otra en /settings.',
+				flags: MessageFlags.Ephemeral,
+			});
+		}
 		if (discordCategory.children.cache.size === 50) return await sendError('category_full');
 
 		const totalCount = await this.getTotalCount(category.id);

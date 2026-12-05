@@ -18,6 +18,7 @@ const ms = require('ms');
 const ExtendedEmbedBuilder = require('../embed');
 const { logTicketEvent } = require('../logging');
 const { isStaff } = require('../users');
+const { DEFAULT_TICKET_TITLE, parseOpening } = require('../stux-panel');
 const { Collection } = require('discord.js');
 const spacetime = require('spacetime');
 
@@ -440,7 +441,7 @@ module.exports = class TicketManager {
 			topic: `${creator}${topic?.length > 0 ? ` | ${topic}` : ''}`,
 		});
 
-		const needsStats = /{+\s?(avgResponseTime|avgResolutionTime|avgRating)\s?}+/i.test(category.openingMessage);
+		const needsStats = /{+\s?(avgResponseTime|avgResolutionTime|avgRating)\s?}+/i.test(parseOpening(category.openingMessage).text);
 		const statsCacheKey = `cache/category-stats/${categoryId}`;
 		let stats = await this.client.keyv.get(statsCacheKey);
 		if (needsStats && !stats) {
@@ -470,15 +471,21 @@ module.exports = class TicketManager {
 			this.client.keyv.set(statsCacheKey, stats, ms('1h'));
 		}
 
+		// Stux: title, colour and text saved with /editarpanel
+		const opening = parseOpening(category.openingMessage);
+		const fill = str => str
+			.replace(/{+\s?(user)?name\s?}+/gi, creator.user.toString())
+			.replace(/{+\s?num(ber)?\s?}+/gi, number);
 		const embeds = [
 			new ExtendedEmbedBuilder()
-				.setColor(category.guild.primaryColour)
+				.setColor(opening.colour || category.guild.primaryColour)
+				.setTitle(fill(opening.title || DEFAULT_TICKET_TITLE).replace(/<@!?\d+>/g, creator.displayName).slice(0, 256))
 				.setAuthor({
 					iconURL: creator.displayAvatarURL(),
 					name: creator.displayName,
 				})
 				.setDescription(
-					category.openingMessage
+					opening.text
 						.replace(/{+\s?(user)?name\s?}+/gi, creator.user.toString())
 						.replace(/{+\s?num(ber)?\s?}+/gi, number)
 						.replace(/{+\s?avgResponseTime\s?}+/gi, stats?.avgResponseTime)
@@ -531,23 +538,23 @@ module.exports = class TicketManager {
 			);
 		}
 
-		if (category.guild.claimButton && category.claiming) {
+		if (true) { // Stux: Claim always shown
 			components.addComponents(
 				new ButtonBuilder()
 					.setCustomId(JSON.stringify({ action: 'claim' }))
-					.setStyle(ButtonStyle.Secondary)
-					.setEmoji(getMessage('buttons.claim.emoji'))
-					.setLabel(getMessage('buttons.claim.text')),
+					.setStyle(ButtonStyle.Primary)
+					.setEmoji('🙋')
+					.setLabel('Claim Ticket'),
 			);
 		}
 
-		if (category.guild.closeButton) {
+		if (true) { // Stux: Close always shown
 			components.addComponents(
 				new ButtonBuilder()
 					.setCustomId(JSON.stringify({ action: 'close' }))
 					.setStyle(ButtonStyle.Danger)
-					.setEmoji(getMessage('buttons.close.emoji'))
-					.setLabel(getMessage('buttons.close.text')),
+					.setEmoji('🔒')
+					.setLabel('Close Ticket'),
 			);
 		}
 
@@ -869,23 +876,23 @@ module.exports = class TicketManager {
 				);
 			}
 
-			if (ticket.guild.claimButton && ticket.category.claiming) {
+			if (true) { // Stux: Claim always shown
 				components.addComponents(
 					new ButtonBuilder()
 						.setCustomId(JSON.stringify({ action: 'unclaim' }))
-						.setStyle(ButtonStyle.Secondary)
-						.setEmoji(getMessage('buttons.unclaim.emoji'))
-						.setLabel(getMessage('buttons.unclaim.text')),
+						.setStyle(ButtonStyle.Primary)
+						.setEmoji('↩️')
+						.setLabel('Unclaim Ticket'),
 				);
 			}
 
-			if (ticket.guild.closeButton) {
+			if (true) { // Stux: Close always shown
 				components.addComponents(
 					new ButtonBuilder()
 						.setCustomId(JSON.stringify({ action: 'close' }))
 						.setStyle(ButtonStyle.Danger)
-						.setEmoji(getMessage('buttons.close.emoji'))
-						.setLabel(getMessage('buttons.close.text')),
+						.setEmoji('🔒')
+						.setLabel('Close Ticket'),
 				);
 			}
 
@@ -965,23 +972,23 @@ module.exports = class TicketManager {
 				);
 			}
 
-			if (ticket.guild.claimButton && ticket.category.claiming) {
+			if (true) { // Stux: Claim always shown
 				components.addComponents(
 					new ButtonBuilder()
 						.setCustomId(JSON.stringify({ action: 'claim' }))
-						.setStyle(ButtonStyle.Secondary)
-						.setEmoji(getMessage('buttons.claim.emoji'))
-						.setLabel(getMessage('buttons.claim.text')),
+						.setStyle(ButtonStyle.Primary)
+						.setEmoji('🙋')
+						.setLabel('Claim Ticket'),
 				);
 			}
 
-			if (ticket.guild.closeButton) {
+			if (true) { // Stux: Close always shown
 				components.addComponents(
 					new ButtonBuilder()
 						.setCustomId(JSON.stringify({ action: 'close' }))
 						.setStyle(ButtonStyle.Danger)
-						.setEmoji(getMessage('buttons.close.emoji'))
-						.setLabel(getMessage('buttons.close.text')),
+						.setEmoji('🔒')
+						.setLabel('Close Ticket'),
 				);
 			}
 

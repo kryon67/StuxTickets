@@ -7,7 +7,7 @@ const {
 	PermissionFlagsBits,
 } = require('discord.js');
 const {
-	buildPanel, findPanel, LOOK_OPTIONS, readLook, readPanel,
+	buildOpening, buildPanel, findPanel, LOOK_OPTIONS, parseOpening, readLook, readPanel, readTicketLook, TICKET_OPTIONS,
 } = require('../../lib/stux-panel');
 
 module.exports = class EditPanelSlashCommand extends SlashCommand {
@@ -26,6 +26,7 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 					type: ApplicationCommandOptionType.Channel,
 				},
 				...LOOK_OPTIONS.map(o => ({ ...o })),
+				...TICKET_OPTIONS.map(o => ({ ...o })),
 			],
 		});
 	}
@@ -63,13 +64,35 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 			for (const [k, v] of Object.entries(look)) if (v !== undefined) next[k] = v;
 
 			// The category stays the same, so tickets keep going to the same place
-			await msg.edit(buildPanel(next));
-
 			const changed = Object.entries(look).filter(([, v]) => v !== undefined).length;
+			if (changed) await msg.edit(buildPanel(next));
+
+			// What shows inside a ticket when it opens (saved on the category)
+			const ticketLook = readTicketLook(interaction);
+			const ticketChanged = Object.entries(ticketLook).filter(([, v]) => v !== undefined).length;
+			if (ticketChanged) {
+				const categoryId = Number(saved.categoryId);
+				const category = await client.prisma.category.findUnique({ where: { id: categoryId } });
+				if (!category) throw new Error('No encontré la categoría de este panel.');
+				const current = parseOpening(category.openingMessage);
+				const opening = {
+					colour: ticketLook.colour ?? current.colour,
+					text: ticketLook.text ?? current.text,
+					title: ticketLook.title ?? current.title,
+				};
+				const data = { openingMessage: buildOpening(opening) };
+				if (ticketLook.image !== undefined) data.image = ticketLook.image;
+				await client.prisma.category.update({ data, where: { id: categoryId } });
+				await client.tickets.getCategory(categoryId, true);
+			}
+
+			const parts = [];
+			if (changed) parts.push(`✅ Panel actualizado en ${channel}.`);
+			if (ticketChanged) parts.push('✅ Mensaje al abrir ticket actualizado (se ve en los tickets nuevos).');
 			return interaction.editReply({
-				content: changed
-					? `✅ Panel actualizado en ${channel}. Los cambios quedan guardados en el panel.`
-					: 'ℹ️ No cambiaste nada. Elige alguna opción (titulo, mensaje, boton, color_boton, color o emoji).',
+				content: parts.length
+					? parts.join('\n')
+					: 'ℹ️ No cambiaste nada. Elige alguna opción: del panel (titulo, mensaje, boton, color_boton, color, emoji) o del ticket (ticket_titulo, ticket_mensaje, ticket_color, ticket_imagen).',
 			});
 		} catch (error) {
 			client.log.error(error);

@@ -225,7 +225,8 @@ module.exports = class TicketManager {
 		});
 
 		if (category.guild.blocklist.length !== 0) {
-			const blocked = category.guild.blocklist.some(r => member.roles.cache.has(r));
+			const blocked = category.guild.blocklist.some(r => member.roles.cache.has(r)) ||
+				category.guild.blocklist.includes(`u:${member.id}`); // Stux: blacklisted user
 			if (blocked) return await sendError('blocked');
 		}
 

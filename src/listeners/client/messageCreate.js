@@ -13,6 +13,7 @@ const {
 	getCommonGuilds,
 	isStaff,
 } = require('../../lib/users');
+const blacklist = require('../../lib/blacklist');
 const ms = require('ms');
 const emoji = require('node-emoji');
 
@@ -84,6 +85,69 @@ module.exports = class extends Listener {
 				});
 		}
 
+	}
+
+	/**
+	 * Stux: handles `ti blacklist @user`, `ti unblacklist @user` and `ti users`.
+	 * @returns {Promise<boolean>} true when the message was a command
+	 */
+	async tiCommand(message, settings) {
+		const client = this.client;
+		const [, name, ...rest] = message.content.trim().split(/\s+/);
+		const cmd = (name ?? '').toLowerCase();
+		if (!['blacklist', 'unblacklist', 'users'].includes(cmd)) return false;
+
+		const embed = (colour, title, description) => ({
+			embeds: [new EmbedBuilder().setColor(colour).setTitle(title).setDescription(description)],
+		});
+		const err = text => message.reply({ ...embed(settings.errorColour, '❌ Error', text), allowedMentions: { parse: [] } });
+
+		if (!await isStaff(message.guild, message.author.id)) {
+			await err('Solo el staff puede usar este comando.');
+			return true;
+		}
+
+		if (cmd === 'users') {
+			const ids = await blacklist.list(client, message.guild.id);
+			const lines = ids.map((id, i) => `**${i + 1}.** <@${id}> · \`${id}\``);
+			let text = lines.length ? lines.join('\n') : 'No hay usuarios en la blacklist.';
+			if (text.length > 4000) text = text.slice(0, 3990) + '\n…';
+			await message.reply({
+				...embed(settings.primaryColour, `🚫 Blacklist de tickets (${ids.length})`, text),
+				allowedMentions: { parse: [] },
+			});
+			return true;
+		}
+
+		// blacklist / unblacklist: a mention, a reply or a user id
+		const target = message.mentions.users.first()?.id
+			?? rest.map(x => x.match(/^<@!?(\d{17,20})>$|^(\d{17,20})$/)).find(Boolean)?.slice(1).find(Boolean);
+		if (!target) {
+			await err(`Menciona a alguien o pon su ID. Ej: \`ti ${cmd} @usuario\``);
+			return true;
+		}
+		if (target === message.author.id || target === client.user.id) {
+			await err('No puedes hacer eso con ese usuario.');
+			return true;
+		}
+		if (cmd === 'blacklist') {
+			const added = await blacklist.add(client, message.guild.id, target);
+			await message.reply({
+				...(added
+					? embed(settings.successColour, '🚫 Usuario en la blacklist', `<@${target}> ya no puede abrir tickets.`)
+					: embed(settings.errorColour, '❌ Ya estaba', `<@${target}> ya está en la blacklist.`)),
+				allowedMentions: { parse: [] },
+			});
+		} else {
+			const removed = await blacklist.remove(client, message.guild.id, target);
+			await message.reply({
+				...(removed
+					? embed(settings.successColour, '✅ Usuario quitado', `<@${target}> ya puede abrir tickets otra vez.`)
+					: embed(settings.errorColour, '❌ No estaba', `<@${target}> no está en la blacklist.`)),
+				allowedMentions: { parse: [] },
+			});
+		}
+		return true;
 	}
 
 	/**
@@ -183,6 +247,12 @@ module.exports = class extends Listener {
 			const settings = await client.prisma.guild.findUnique({ where: { id: message.guild.id } });
 			if (!settings) return;
 			const getMessage = client.i18n.getLocale(settings.locale);
+
+			// Stux: "ti" prefix commands (blacklist / unblacklist / users)
+			if (!message.author.bot && /^ti\s/i.test(message.content)) {
+				if (await this.tiCommand(message, settings)) return;
+			}
+
 			let ticket = await client.prisma.ticket.findUnique({ where: { id: message.channel.id } });
 
 			if (ticket) {

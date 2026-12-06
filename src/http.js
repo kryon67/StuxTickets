@@ -189,7 +189,20 @@ module.exports = async client => {
 	// Stux: add an "Editar mensaje del ticket" button to the settings pages
 	const STUX_SCRIPT = `<script>(function(){
 	var id='stux-edit-opening';
+	function tickBl(){
+		var g=location.pathname.match(/\\/settings\\/(\\d{17,20})/);
+		var el=document.getElementById('stux-blacklist');
+		if(!g){ if(el) el.remove(); return; }
+		if(!el){
+			el=document.createElement('a'); el.id='stux-blacklist';
+			el.textContent='🚫 Blacklist de tickets';
+			el.style.cssText='position:fixed;left:18px;bottom:18px;z-index:99999;padding:12px 18px;border-radius:10px;font:600 14px system-ui,sans-serif;color:#071012;text-decoration:none;background:linear-gradient(90deg,#40E0D0,#8C64DC);box-shadow:0 6px 20px rgba(0,0,0,.35)';
+			document.body.appendChild(el);
+		}
+		el.href='/stux/blacklist?guild='+g[1];
+	}
 	function tick(){
+		tickBl();
 		var m=location.pathname.match(/\\/(\\d{17,20})\\/categories\\/(\\d+)/);
 		var el=document.getElementById(id);
 		if(!m){ if(el) el.remove(); return; }

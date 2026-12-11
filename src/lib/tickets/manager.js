@@ -245,7 +245,7 @@ module.exports = class TicketManager {
 			?? await guild.channels.fetch(category.discordCategory).catch(() => null);
 		if (!discordCategory) {
 			return await interaction.reply({
-				content: '❌ La categoría de Discord de estos tickets ya no existe. Un admin debe volver a usar /setup o elegir otra en /settings.',
+				content: '❌ The Discord category for these tickets no longer exists. An admin must run /setup again or choose another one in /settings.',
 				flags: MessageFlags.Ephemeral,
 			});
 		}
@@ -844,6 +844,21 @@ module.exports = class TicketManager {
 			});
 		}
 
+		if (ticket.claimedById && ticket.claimedById !== interaction.user.id) { // Stux: already claimed by someone else
+			return await interaction.reply({
+				embeds: [
+					new ExtendedEmbedBuilder({
+						iconURL: interaction.guild.iconURL(),
+						text: ticket.guild.footer,
+					})
+						.setColor(ticket.guild.errorColour)
+						.setTitle('❌ Already claimed')
+						.setDescription(`This ticket is already claimed by <@${ticket.claimedById}>.`),
+				],
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
 		await interaction.deferReply();
 
 		await Promise.all([
@@ -942,6 +957,21 @@ module.exports = class TicketManager {
 						.setColor(ticket.guild.errorColour)
 						.setTitle(getMessage('commands.slash.claim.not_staff.title'))
 						.setDescription(getMessage('commands.slash.claim.not_staff.description')),
+				],
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+
+		if (ticket.claimedById && ticket.claimedById !== interaction.user.id) { // Stux: only the claimer can unclaim
+			return await interaction.reply({
+				embeds: [
+					new ExtendedEmbedBuilder({
+						iconURL: interaction.guild.iconURL(),
+						text: ticket.guild.footer,
+					})
+						.setColor(ticket.guild.errorColour)
+						.setTitle('❌ You cannot unclaim this ticket')
+						.setDescription(`Only <@${ticket.claimedById}> can unclaim this ticket.`),
 				],
 				flags: MessageFlags.Ephemeral,
 			});

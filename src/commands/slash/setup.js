@@ -17,26 +17,26 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 		super(client, {
 			...options,
 			defaultMemberPermissions: PermissionFlagsBits.Administrator,
-			description: 'Crea la categoría de tickets y el panel de Stux',
+			description: 'Create the ticket category and the Stux panel',
 			dmPermission: false,
 			name: 'setup',
 			options: [
 				{
-					description: 'Rol que puede ver y contestar los tickets',
+					description: 'Role that can see and answer tickets',
 					name: 'staff',
 					required: true,
 					type: ApplicationCommandOptionType.Role,
 				},
 				{
-					description: 'Canal donde se pone el panel (si no, se crea uno)',
-					name: 'canal',
+					description: 'Channel for the panel (a new one is created if empty)',
+					name: 'channel',
 					required: false,
 					type: ApplicationCommandOptionType.Channel,
 					channelTypes: [ChannelType.GuildText],
 				},
 				{
-					description: 'Nombre de la categoría (por defecto: Soporte)',
-					name: 'nombre',
+					description: 'Category name (default: Support)',
+					name: 'name',
 					required: false,
 					type: ApplicationCommandOptionType.String,
 				},
@@ -55,7 +55,7 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 		// Only server admins may run setup
 		if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 			return interaction.reply({
-				content: '❌ Solo los administradores pueden usar /setup.',
+				content: '❌ Only administrators can use /setup.',
 				flags: MessageFlags.Ephemeral,
 			});
 		}
@@ -64,8 +64,8 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 
 		const guild = interaction.guild;
 		const staffRole = interaction.options.getRole('staff', true);
-		const panelChannelOpt = interaction.options.getChannel('canal', false);
-		const name = interaction.options.getString('nombre', false) || 'Soporte';
+		const panelChannelOpt = interaction.options.getChannel('channel', false);
+		const name = interaction.options.getString('name', false) || 'Support';
 
 		try {
 			const look = readLook(interaction);
@@ -92,12 +92,12 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 			const category = await client.prisma.category.create({
 				data: {
 					channelName: 'ticket-{num}',
-					description: 'Abre un ticket para recibir ayuda del staff',
+					description: 'Open a ticket to get help from the staff',
 					discordCategory: discordCategory.id,
 					emoji: '🎫',
 					guild: { connect: { id: guild.id } },
 					name,
-					openingMessage: '¡Gracias por contactar a **Stux Hub**! Explica tu problema y un miembro del staff te atenderá pronto.',
+					openingMessage: 'Thanks for contacting **Stux Hub**! Explain your problem and a staff member will help you soon.',
 					staffRoles: [staffRole.id],
 				},
 			});
@@ -110,7 +110,7 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 			const panelChannel = panelChannelOpt
 				? await client.channels.fetch(panelChannelOpt.id)
 				: await guild.channels.create({
-					name: 'crear-ticket',
+					name: 'create-ticket',
 					permissionOverwrites: [
 						{
 							allow: ['ViewChannel', 'ReadMessageHistory'],
@@ -132,11 +132,11 @@ module.exports = class SetupSlashCommand extends SlashCommand {
 			}));
 
 			return interaction.editReply({
-				content: `✅ Listo. Panel en ${panelChannel}, los tickets se crean en **${discordCategory.name}** y solo los ve ${staffRole}.`,
+				content: `✅ Done. Panel in ${panelChannel}, tickets are created in **${discordCategory.name}** and only ${staffRole} can see them.`,
 			});
 		} catch (error) {
 			client.log.error(error);
-			return interaction.editReply({ content: `❌ Error en /setup: ${error.message}` });
+			return interaction.editReply({ content: `❌ Error in /setup: ${error.message}` });
 		}
 	}
 };

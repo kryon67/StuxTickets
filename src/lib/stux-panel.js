@@ -10,9 +10,9 @@ const {
 const ASSETS = 'https://raw.githubusercontent.com/kryon67/StuxTickets/main/assets';
 const BANNER = `${ASSETS}/StuxBanner.png`;
 const LOGO = `${ASSETS}/StuxLogo.png`;
-const DEFAULT_TITLE = '🎫 Soporte · Stux Hub';
-const DEFAULT_MESSAGE = '¿Necesitas ayuda? Toca el botón de abajo para abrir un ticket privado con el staff.';
-const DEFAULT_LABEL = 'Abrir ticket';
+const DEFAULT_TITLE = '🎫 Support · Stux Hub';
+const DEFAULT_MESSAGE = 'Need help? Press the button below to open a private ticket with the staff.';
+const DEFAULT_LABEL = 'Open ticket';
 const DEFAULT_EMOJI = '🎫';
 
 // The ticket opening message keeps its title and colour in a hidden first line:
@@ -43,23 +43,23 @@ function buildOpening({ colour, text, title }) {
 // Options to change what shows inside a ticket when it opens
 const TICKET_OPTIONS = [
 	{
-		description: 'Título del mensaje al abrir ticket ({num} = número, {user} = usuario)',
-		name: 'ticket_titulo',
+		description: 'Title of the message shown when a ticket opens ({num} = number, {user} = user)',
+		name: 'ticket_title',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Mensaje al abrir ticket (usa \\n para salto de línea, {user} menciona)',
-		name: 'ticket_mensaje',
+		description: 'Message shown when a ticket opens (use \\n for a new line, {user} mentions)',
+		name: 'ticket_message',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Color del mensaje al abrir ticket en hex, ej. #40E0D0',
+		description: 'Colour of the ticket opening message in hex, e.g. #40E0D0',
 		name: 'ticket_color',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Link de imagen para el mensaje al abrir ticket ("quitar" para borrarla)',
-		name: 'ticket_imagen',
+		description: 'Image link for the ticket opening message ("remove" to delete it)',
+		name: 'ticket_image',
 		type: ApplicationCommandOptionType.String,
 	},
 ];
@@ -67,7 +67,7 @@ const TICKET_OPTIONS = [
 function hexColour(value) {
 	let c = value.trim();
 	if (!c.startsWith('#')) c = '#' + c;
-	if (!/^#[0-9a-fA-F]{6}$/.test(c)) throw new Error('El color debe ser hex de 6 dígitos, por ejemplo #40E0D0');
+	if (!/^#[0-9a-fA-F]{6}$/.test(c)) throw new Error('The colour must be a 6-digit hex, for example #40E0D0');
 	return c.toUpperCase();
 }
 
@@ -76,16 +76,16 @@ function readTicketLook(interaction) {
 	const o = interaction.options;
 	const look = {
 		colour: o.getString('ticket_color', false) ?? undefined,
-		image: o.getString('ticket_imagen', false) ?? undefined,
-		text: o.getString('ticket_mensaje', false) ?? undefined,
-		title: o.getString('ticket_titulo', false) ?? undefined,
+		image: o.getString('ticket_image', false) ?? undefined,
+		text: o.getString('ticket_message', false) ?? undefined,
+		title: o.getString('ticket_title', false) ?? undefined,
 	};
 	if (look.colour) look.colour = hexColour(look.colour);
 	if (look.text) look.text = look.text.replace(/\\n/g, '\n').slice(0, 3900);
 	if (look.title) look.title = look.title.slice(0, 200);
 	if (look.image !== undefined) {
-		if (/^(quitar|none|no|reset)$/i.test(look.image.trim())) look.image = null;
-		else if (!/^https?:\/\/\S+$/i.test(look.image.trim())) throw new Error('La imagen debe ser un link que empiece con https://');
+		if (/^(remove|quitar|none|no|reset)$/i.test(look.image.trim())) look.image = null;
+		else if (!/^https?:\/\/\S+$/i.test(look.image.trim())) throw new Error('The image must be a link starting with https://');
 		else look.image = look.image.trim();
 	}
 	return look;
@@ -93,47 +93,47 @@ function readTicketLook(interaction) {
 
 // Discord only allows these four colours for normal buttons
 const BUTTON_STYLES = {
-	azul: ButtonStyle.Primary,
-	gris: ButtonStyle.Secondary,
-	rojo: ButtonStyle.Danger,
-	verde: ButtonStyle.Success,
+	blue: ButtonStyle.Primary,
+	gray: ButtonStyle.Secondary,
+	green: ButtonStyle.Success,
+	red: ButtonStyle.Danger,
 };
 
 // Shared slash command options for the panel look
 const LOOK_OPTIONS = [
 	{
-		description: 'Título del panel',
-		name: 'titulo',
+		description: 'Panel title',
+		name: 'title',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Mensaje del panel (usa \\n para salto de línea)',
-		name: 'mensaje',
+		description: 'Panel message (use \\n for a new line)',
+		name: 'message',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Texto del botón',
-		name: 'boton',
+		description: 'Button text',
+		name: 'button',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
 		choices: [
-			{ name: 'Azul', value: 'azul' },
-			{ name: 'Gris', value: 'gris' },
-			{ name: 'Verde', value: 'verde' },
-			{ name: 'Rojo', value: 'rojo' },
+			{ name: 'Blue', value: 'blue' },
+			{ name: 'Gray', value: 'gray' },
+			{ name: 'Green', value: 'green' },
+			{ name: 'Red', value: 'red' },
 		],
-		description: 'Color del botón',
-		name: 'color_boton',
+		description: 'Button colour',
+		name: 'button_color',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Color de la barra del panel en hex, ej. #40E0D0',
+		description: 'Panel bar colour in hex, e.g. #40E0D0',
 		name: 'color',
 		type: ApplicationCommandOptionType.String,
 	},
 	{
-		description: 'Emoji del botón, ej. 🎫',
+		description: 'Button emoji, e.g. 🎫',
 		name: 'emoji',
 		type: ApplicationCommandOptionType.String,
 	},
@@ -143,18 +143,18 @@ const LOOK_OPTIONS = [
 function readLook(interaction) {
 	const o = interaction.options;
 	const look = {
-		buttonStyle: o.getString('color_boton', false) ?? undefined,
+		buttonStyle: o.getString('button_color', false) ?? undefined,
 		colour: o.getString('color', false) ?? undefined,
 		emoji: o.getString('emoji', false) ?? undefined,
-		label: o.getString('boton', false) ?? undefined,
-		message: o.getString('mensaje', false) ?? undefined,
-		title: o.getString('titulo', false) ?? undefined,
+		label: o.getString('button', false) ?? undefined,
+		message: o.getString('message', false) ?? undefined,
+		title: o.getString('title', false) ?? undefined,
 	};
 	if (look.message) look.message = look.message.replace(/\\n/g, '\n');
 	if (look.colour) {
 		let c = look.colour.trim();
 		if (!c.startsWith('#')) c = '#' + c;
-		if (!/^#[0-9a-fA-F]{6}$/.test(c)) throw new Error('El color debe ser hex de 6 dígitos, por ejemplo #40E0D0');
+		if (!/^#[0-9a-fA-F]{6}$/.test(c)) throw new Error('The colour must be a 6-digit hex, for example #40E0D0');
 		look.colour = c.toUpperCase();
 	}
 	if (look.label) look.label = look.label.slice(0, 80);

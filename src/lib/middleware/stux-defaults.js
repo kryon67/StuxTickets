@@ -8,7 +8,7 @@
 const STUX_DEFAULTS = {
 	errorColour: '#FF5A6E',
 	footer: 'Stux Hub',
-	locale: 'es-ES',
+	locale: 'en-GB',
 	primaryColour: '#40E0D0',
 	successColour: '#34E880',
 };

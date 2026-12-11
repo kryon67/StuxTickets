@@ -15,14 +15,14 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 		super(client, {
 			...options,
 			defaultMemberPermissions: PermissionFlagsBits.Administrator,
-			description: 'Cambia el panel ya puesto; lo que dejes vacío se queda igual',
+			description: 'Edit an existing panel; anything left empty stays the same',
 			dmPermission: false,
-			name: 'editarpanel',
+			name: 'editpanel',
 			options: [
 				{
 					channelTypes: [ChannelType.GuildText],
-					description: 'Canal donde está el panel (por defecto: este canal)',
-					name: 'canal',
+					description: 'Channel where the panel is (default: this channel)',
+					name: 'channel',
 					type: ApplicationCommandOptionType.Channel,
 				},
 				...LOOK_OPTIONS.map(o => ({ ...o })),
@@ -41,7 +41,7 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 		// Only server admins may edit panels
 		if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 			return interaction.reply({
-				content: '❌ Solo los administradores pueden usar /editarpanel.',
+				content: '❌ Only administrators can use /editpanel.',
 				flags: MessageFlags.Ephemeral,
 			});
 		}
@@ -50,12 +50,12 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 
 		try {
 			const look = readLook(interaction);
-			const target = interaction.options.getChannel('canal', false) || interaction.channel;
+			const target = interaction.options.getChannel('channel', false) || interaction.channel;
 			const channel = await client.channels.fetch(target.id);
 
 			const msg = await findPanel(channel, client.user.id);
 			if (!msg) {
-				return interaction.editReply({ content: `❌ No encontré un panel en ${channel}. Usa la opción **canal** o pon uno con **/panel**.` });
+				return interaction.editReply({ content: `❌ I could not find a panel in ${channel}. Use the **channel** option or post one with **/panel**.` });
 			}
 
 			// Start from what the panel already has, then apply only the fields given
@@ -73,7 +73,7 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 			if (ticketChanged) {
 				const categoryId = Number(saved.categoryId);
 				const category = await client.prisma.category.findUnique({ where: { id: categoryId } });
-				if (!category) throw new Error('No encontré la categoría de este panel.');
+				if (!category) throw new Error('I could not find the category of this panel.');
 				const current = parseOpening(category.openingMessage);
 				const opening = {
 					colour: ticketLook.colour ?? current.colour,
@@ -87,16 +87,16 @@ module.exports = class EditPanelSlashCommand extends SlashCommand {
 			}
 
 			const parts = [];
-			if (changed) parts.push(`✅ Panel actualizado en ${channel}.`);
-			if (ticketChanged) parts.push('✅ Mensaje al abrir ticket actualizado (se ve en los tickets nuevos).');
+			if (changed) parts.push(`✅ Panel updated in ${channel}.`);
+			if (ticketChanged) parts.push('✅ Ticket opening message updated (visible in new tickets).');
 			return interaction.editReply({
 				content: parts.length
 					? parts.join('\n')
-					: 'ℹ️ No cambiaste nada. Elige alguna opción: del panel (titulo, mensaje, boton, color_boton, color, emoji) o del ticket (ticket_titulo, ticket_mensaje, ticket_color, ticket_imagen).',
+					: 'ℹ️ You did not change anything. Pick an option: for the panel (title, message, button, button_color, color, emoji) or for the ticket (ticket_title, ticket_message, ticket_color, ticket_image).',
 			});
 		} catch (error) {
 			client.log.error(error);
-			return interaction.editReply({ content: `❌ Error en /editarpanel: ${error.message}` });
+			return interaction.editReply({ content: `❌ Error in /editpanel: ${error.message}` });
 		}
 	}
 };

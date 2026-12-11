@@ -103,17 +103,17 @@ module.exports = class extends Listener {
 		const err = text => message.reply({ ...embed(settings.errorColour, '❌ Error', text), allowedMentions: { parse: [] } });
 
 		if (!await isStaff(message.guild, message.author.id)) {
-			await err('Solo el staff puede usar este comando.');
+			await err('Only staff can use this command.');
 			return true;
 		}
 
 		if (cmd === 'users') {
 			const ids = await blacklist.list(client, message.guild.id);
 			const lines = ids.map((id, i) => `**${i + 1}.** <@${id}> · \`${id}\``);
-			let text = lines.length ? lines.join('\n') : 'No hay usuarios en la blacklist.';
+			let text = lines.length ? lines.join('\n') : 'There are no users on the blacklist.';
 			if (text.length > 4000) text = text.slice(0, 3990) + '\n…';
 			await message.reply({
-				...embed(settings.primaryColour, `🚫 Blacklist de tickets (${ids.length})`, text),
+				...embed(settings.primaryColour, `🚫 Ticket blacklist (${ids.length})`, text),
 				allowedMentions: { parse: [] },
 			});
 			return true;
@@ -123,27 +123,27 @@ module.exports = class extends Listener {
 		const target = message.mentions.users.first()?.id
 			?? rest.map(x => x.match(/^<@!?(\d{17,20})>$|^(\d{17,20})$/)).find(Boolean)?.slice(1).find(Boolean);
 		if (!target) {
-			await err(`Menciona a alguien o pon su ID. Ej: \`ti ${cmd} @usuario\``);
+			await err(`Mention someone or give their ID. E.g. \`ti ${cmd} @user\``);
 			return true;
 		}
 		if (target === message.author.id || target === client.user.id) {
-			await err('No puedes hacer eso con ese usuario.');
+			await err('You cannot do that with this user.');
 			return true;
 		}
 		if (cmd === 'blacklist') {
 			const added = await blacklist.add(client, message.guild.id, target);
 			await message.reply({
 				...(added
-					? embed(settings.successColour, '🚫 Usuario en la blacklist', `<@${target}> ya no puede abrir tickets.`)
-					: embed(settings.errorColour, '❌ Ya estaba', `<@${target}> ya está en la blacklist.`)),
+					? embed(settings.successColour, '🚫 User blacklisted', `<@${target}> can no longer open tickets.`)
+					: embed(settings.errorColour, '❌ Already blacklisted', `<@${target}> is already on the blacklist.`)),
 				allowedMentions: { parse: [] },
 			});
 		} else {
 			const removed = await blacklist.remove(client, message.guild.id, target);
 			await message.reply({
 				...(removed
-					? embed(settings.successColour, '✅ Usuario quitado', `<@${target}> ya puede abrir tickets otra vez.`)
-					: embed(settings.errorColour, '❌ No estaba', `<@${target}> no está en la blacklist.`)),
+					? embed(settings.successColour, '✅ User removed', `<@${target}> can open tickets again.`)
+					: embed(settings.errorColour, '❌ Not blacklisted', `<@${target}> is not on the blacklist.`)),
 				allowedMentions: { parse: [] },
 			});
 		}

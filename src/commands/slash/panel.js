@@ -15,19 +15,19 @@ module.exports = class PanelSlashCommand extends SlashCommand {
 		super(client, {
 			...options,
 			defaultMemberPermissions: PermissionFlagsBits.Administrator,
-			description: 'Pone un panel de tickets nuevo (para cambiar uno ya puesto usa /editarpanel)',
+			description: 'Post a new ticket panel (use /editpanel to change an existing one)',
 			dmPermission: false,
 			name: 'panel',
 			options: [
 				{
 					channelTypes: [ChannelType.GuildText],
-					description: 'Canal donde se pone (por defecto: este canal)',
-					name: 'canal',
+					description: 'Channel to post it in (default: this channel)',
+					name: 'channel',
 					type: ApplicationCommandOptionType.Channel,
 				},
 				{
-					description: 'Nombre de la categoría de tickets (por defecto: la última creada)',
-					name: 'categoria',
+					description: 'Ticket category name (default: the latest created)',
+					name: 'category',
 					type: ApplicationCommandOptionType.String,
 				},
 				...LOOK_OPTIONS.map(o => ({ ...o })),
@@ -45,7 +45,7 @@ module.exports = class PanelSlashCommand extends SlashCommand {
 		// Only server admins may post panels
 		if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 			return interaction.reply({
-				content: '❌ Solo los administradores pueden usar /panel.',
+				content: '❌ Only administrators can use /panel.',
 				flags: MessageFlags.Ephemeral,
 			});
 		}
@@ -61,20 +61,20 @@ module.exports = class PanelSlashCommand extends SlashCommand {
 			});
 
 			if (!settings?.categories?.length) {
-				return interaction.editReply({ content: '❌ No hay categorías. Usa **/setup** primero.' });
+				return interaction.editReply({ content: '❌ There are no categories. Use **/setup** first.' });
 			}
 
 			// Pick the category by name, or the most recent one
-			const wanted = interaction.options.getString('categoria', false);
+			const wanted = interaction.options.getString('category', false);
 			const category = wanted
 				? settings.categories.find(c => c.name.toLowerCase() === wanted.toLowerCase())
 				: settings.categories[0];
 			if (!category) {
 				const names = settings.categories.map(c => `\`${c.name}\``).join(', ');
-				return interaction.editReply({ content: `❌ No encontré esa categoría. Tienes: ${names}` });
+				return interaction.editReply({ content: `❌ I could not find that category. You have: ${names}` });
 			}
 
-			const target = interaction.options.getChannel('canal', false) || interaction.channel;
+			const target = interaction.options.getChannel('channel', false) || interaction.channel;
 			const channel = await client.channels.fetch(target.id);
 
 			await channel.send(buildPanel({
@@ -84,10 +84,10 @@ module.exports = class PanelSlashCommand extends SlashCommand {
 				footer: settings.footer,
 			}));
 
-			return interaction.editReply({ content: `✅ Panel puesto en ${channel}. Para cambiarlo después usa **/editarpanel**.` });
+			return interaction.editReply({ content: `✅ Panel posted in ${channel}. To change it later use **/editpanel**.` });
 		} catch (error) {
 			client.log.error(error);
-			return interaction.editReply({ content: `❌ Error en /panel: ${error.message}` });
+			return interaction.editReply({ content: `❌ Error in /panel: ${error.message}` });
 		}
 	}
 };

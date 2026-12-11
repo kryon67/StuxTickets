@@ -29,7 +29,7 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 		const settings = await client.prisma.guild.findUnique({ where: { id: interaction.guild.id } });
 		const getMessage = client.i18n.getLocale(settings.locale);
 		// Stux admin commands are only listed for staff
-		const adminOnly = ['setup', 'panel', 'editarpanel'];
+		const adminOnly = ['setup', 'panel', 'editpanel', 'logs'];
 		const lines = client.application.commands.cache
 			.filter(c => c.type === 1 && (staff || !adminOnly.includes(c.name)))
 			.map(c => `> </${c.name}:${c.id}>: ${c.descriptionLocalizations?.[settings.locale] ?? c.description}`);
@@ -78,7 +78,7 @@ module.exports = class ClaimSlashCommand extends SlashCommand {
 					.setTitle(getMessage('commands.slash.help.title'))
 					.setDescription(staff
 						? `**Stux Tickets v${version}**\n-# Based on Discord Tickets by eartharoid (GPL-3.0)`
-						: getMessage('commands.slash.help.response.description', { command: 'el botón del panel de tickets' }))
+						: getMessage('commands.slash.help.response.description', { command: 'the button on the ticket panel' }))
 					.setFields(fields),
 			],
 		});

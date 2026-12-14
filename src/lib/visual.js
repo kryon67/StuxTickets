@@ -127,7 +127,66 @@ function pose(body) {
 		if (age > POSE_TTL_MS) { poses.delete(uid); continue; }
 		if (uid !== id && e.job === job) out.push({ age, p: e.p, r: e.r, u: uid });
 	}
-	return { poses: out };
+	return { poses: out, steals: stealsFor(job) };
+}
+
+// ---- eventos "steal": se guardan ~30 s agrupados por jobId y se devuelven junto a las poses ----
+const STEAL_TTL_MS = 30_000;
+const MAX_STEALS_PER_JOB = 200;
+const MAX_STEAL_JOBS = 2000;
+const stealsByJob = new Map(); // jobId -> [{ ...ev, at }]
+const stealRate = new Map(); // userId -> { count, resetAt }
+
+function str(v, max) {
+	return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, max) : '';
+}
+
+function pruneSteals(job) {
+	const now = Date.now();
+	const list = (stealsByJob.get(job) || []).filter(e => now - e.at < STEAL_TTL_MS);
+	if (list.length) stealsByJob.set(job, list);
+	else stealsByJob.delete(job);
+	return list;
+}
+
+function stealsFor(job) {
+	const now = Date.now();
+	return pruneSteals(job).map(({ at, ...ev }) => ({ ...ev, age: now - at }));
+}
+
+// Guarda un evento steal. Devuelve { ok: true } o { error }.
+function steal(body) {
+	const b = body && typeof body === 'object' ? body : null;
+	if (!b || !b.id || !b.j || !Number.isFinite(Number(b.u)) || !Number.isFinite(Number(b.v))) return { error: 'bad body' };
+	const job = str(b.j, 64);
+	if (!/^[A-Za-z0-9-]{1,64}$/.test(job)) return { error: 'bad job' };
+	const now = Date.now();
+	// limite por emisor: 60 eventos por minuto
+	const uid = String(Number(b.u));
+	const rate = stealRate.get(uid);
+	if (!rate || rate.resetAt < now) {
+		if (stealRate.size >= 5000) for (const [k, r] of stealRate) if (r.resetAt < now) stealRate.delete(k);
+		stealRate.set(uid, { count: 1, resetAt: now + 60_000 });
+	} else if (++rate.count > 60) return { error: 'rate' };
+
+	const ev = {
+		id: str(b.id, 64), u: Number(b.u), n: str(b.n, 40), d: str(b.d, 40),
+		j: job, g: str(b.g, 20), v: Number(b.v), vp: str(b.vp, 256), vs: str(b.vs, 256),
+		tp: str(b.tp, 256), ts: str(b.ts, 256), an: str(b.an, 64),
+		mu: str(b.mu || 'None', 32), tr: Array.isArray(b.tr) ? b.tr.slice(0, 12).map(x => str(x, 64)) : [],
+		gn: Number(b.gn) || 0, pr: Number(b.pr) || 0, ra: str(b.ra, 32), at: now,
+	};
+	if (!stealsByJob.has(job) && stealsByJob.size >= MAX_STEAL_JOBS) {
+		for (const k of [...stealsByJob.keys()]) pruneSteals(k);
+		if (stealsByJob.size >= MAX_STEAL_JOBS) return { error: 'full' };
+	}
+	const list = pruneSteals(job);
+	if (!list.some(e => e.id === ev.id)) {
+		if (list.length >= MAX_STEALS_PER_JOB) list.shift();
+		list.push(ev);
+	}
+	stealsByJob.set(job, list);
+	return { ok: true };
 }
 
 function send(body) {
@@ -150,4 +209,4 @@ function clear() {
 	return { ok: true, ...snapshot() };
 }
 
-module.exports = { clear, keyOk, online, pose, recordFailure, send, snapshot, tooManyFailures, touch };
+module.exports = { clear, keyOk, online, pose, recordFailure, send, snapshot, steal, tooManyFailures, touch };

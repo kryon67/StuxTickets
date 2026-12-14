@@ -95,6 +95,41 @@ function online() {
 	return { count: users.length, users };
 }
 
+// ---- poses visuales: los que tienen el hub se ven entre si en su posicion "visual" ----
+const POSE_TTL_MS = 3000;
+const MAX_POSES = 2000;
+const poses = new Map(); // userId -> { job, active, p, r, at }
+
+function num(v, max) {
+	return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+}
+
+// Guarda la pose de quien llama y devuelve las poses activas de los demas en su mismo servidor de Roblox.
+function pose(body) {
+	if (!body || typeof body !== 'object') return { error: 'bad body' };
+	const id = String(body.u || '');
+	const job = String(body.j || '');
+	if (!/^\d{1,12}$/.test(id) || !/^[A-Za-z0-9-]{1,64}$/.test(job)) return { error: 'bad id' };
+	touch({ g: body.g, n: body.n, u: id });
+	const now = Date.now();
+	const active = body.a === true && Array.isArray(body.p) && body.p.length === 3
+		&& body.p.every(v => num(v, 1e5)) && num(body.r, 10);
+	const prev = poses.get(id);
+	if (active) {
+		if (!prev && poses.size >= MAX_POSES) for (const [uid, e] of poses) if (now - e.at > POSE_TTL_MS) poses.delete(uid);
+		if (prev || poses.size < MAX_POSES) poses.set(id, { active: true, at: now, job, p: body.p, r: body.r });
+	} else if (prev) {
+		poses.delete(id);
+	}
+	const out = [];
+	for (const [uid, e] of poses) {
+		const age = now - e.at;
+		if (age > POSE_TTL_MS) { poses.delete(uid); continue; }
+		if (uid !== id && e.job === job) out.push({ age, p: e.p, r: e.r, u: uid });
+	}
+	return { poses: out };
+}
+
 function send(body) {
 	const title = clean(body.title, LIMITS.title);
 	const text = clean(body.text, LIMITS.text);
@@ -115,4 +150,4 @@ function clear() {
 	return { ok: true, ...snapshot() };
 }
 
-module.exports = { clear, keyOk, online, recordFailure, send, snapshot, tooManyFailures, touch };
+module.exports = { clear, keyOk, online, pose, recordFailure, send, snapshot, tooManyFailures, touch };
